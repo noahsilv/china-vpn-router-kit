@@ -8,5 +8,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python3 -m unittest discover -s tests -v
-      - run: sudo apt-get update -qq && sudo apt-get install -y dnsmasq-base iproute2
+      - run: sudo apt-get update -qq && sudo apt-get install -y dnsmasq-base iproute2 openvpn wireguard-tools
       - run: sudo unshare --net sh tests/router.sh
+      - name: Get the official Mihomo config checker
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 -o mihomo.gz https://github.com/MetaCubeX/mihomo/releases/download/v1.19.34/mihomo-linux-amd64-compatible-v1.19.34.gz
+          echo '2763f5b414527f7baf6dc57e3f82f3ab561eedf34bfd7c2f2cde1f7e592efe06  mihomo.gz' | sha256sum -c -
+          gzip -d mihomo.gz
+          chmod 755 mihomo
+      - run: sudo unshare --net sh tests/clients.sh "$RUNNER_TEMP/mihomo"
