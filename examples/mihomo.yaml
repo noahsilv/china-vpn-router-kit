@@ -1,0 +1,22 @@
+# Merge these entries into your active configuration.
+# Keep existing LAN, private network and management exceptions above these rules.
+rule-providers:
+  cn-split-domains:
+    type: file
+    behavior: domain
+    format: text
+    path: ./china-route-split/current/direct-domains.txt
+  cn-split-ip:
+    type: file
+    behavior: ipcidr
+    format: text
+    path: ./china-route-split/current/direct-ipv4.txt
+dns:
+  enable: true
+  nameserver-policy:
+    "rule-set:cn-split-domains": 223.5.5.5
+  # Keep the existing tunnel DNS and proxy-server bootstrap DNS.
+rules:
+  - RULE-SET,cn-split-domains,DIRECT
+  - RULE-SET,cn-split-ip,DIRECT
+  # Keep the existing final MATCH rule and outbound group below.

@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+*.zip
+.env
+*.key
+*.ovpn
+*.log
