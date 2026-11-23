@@ -1,4 +1,4 @@
-# China Route Split
+# China VPN Router Kit
 
 Keep domestic traffic on your local connection in China and send other traffic through the VPN you already use. A Chinese site can load faster when its DNS lookup finds a nearby CDN and its traffic avoids an overseas round trip. Your ISP, VPN exit and the site determine the gain.
 
@@ -51,4 +51,4 @@ Download the skill and open this repository alongside it. Ask the assistant to i
 
 ## Verification and license
 
-Run `python3 -m unittest discover -s tests -v` for the policy checks. The Linux CI job also exercises a dnsmasq installation and route changes in a disposable network namespace. Hardware, firmware builds, IPv6 behavior and speed need a check on the target connection. [Verification steps](docs/setup.md#verify-from-a-lan-client) · [Project license](LICENSE)
+Run `python3 -m unittest discover -s tests -v` for the policy checks. Linux CI exercises DNS rollback and route changes in an isolated network. It also checks a sample policy with native Mihomo, OpenVPN and WireGuard clients. Hardware, firmware builds, IPv6 behavior and speed need a check on the target connection. [Verification steps](docs/setup.md#verify-from-a-lan-client) · [Project license](LICENSE)
