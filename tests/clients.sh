@@ -2,7 +2,9 @@
 # Check the native consumers against a small, offline policy in an isolated namespace.
 set -eu
 dir=$(mktemp -d)
-trap 'rm -rf "$dir"' EXIT
+vpn_dir=$(mktemp -d /etc/openvpn/client/split-test.XXXXXX)
+wg_file=$(mktemp --suffix=.conf /etc/wireguard/split-test.XXXXXX)
+trap 'rm -rf "$dir" "$vpn_dir"; rm -f "$wg_file"' EXIT
 python3 - "$dir" <<'PY'
 import ipaddress as ip
 from pathlib import Path
@@ -27,15 +29,17 @@ printf '  - MATCH,DIRECT\n' >> "$dir/config.yaml"
 "$1" -t -d "$dir" -f "$dir/config.yaml"
 
 # OpenVPN parses nested config files before listing cipher support.
-printf 'config %s/routes.conf\n' "$dir" > "$dir/client.conf"
-openvpn --config "$dir/client.conf" --show-ciphers > /dev/null
+cp "$dir/routes.conf" "$vpn_dir/routes.conf"
+printf 'config %s/routes.conf\n' "$vpn_dir" > "$vpn_dir/client.conf"
+/usr/sbin/openvpn --config "$vpn_dir/client.conf" --show-ciphers > /dev/null
+echo "OpenVPN parsed the exported routes"
 
 ip link add splitwg type wireguard
 public=$(wg genkey | wg pubkey)
-printf '[Peer]\nPublicKey = %s\nAllowedIPs = ' "$public" > "$dir/peer.conf"
-cat "$dir/allowed" >> "$dir/peer.conf"
-printf '\n' >> "$dir/peer.conf"
-wg setconf splitwg "$dir/peer.conf"
+printf '[Peer]\nPublicKey = %s\nAllowedIPs = ' "$public" > "$wg_file"
+cat "$dir/allowed" >> "$wg_file"
+printf '\n' >> "$wg_file"
+/usr/bin/wg setconf splitwg "$wg_file"
 wg show splitwg allowed-ips > "$dir/actual"
 python3 - "$dir/actual" <<'PY'
 import ipaddress as ip
