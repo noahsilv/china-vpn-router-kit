@@ -1,54 +1,59 @@
 # China VPN Router Kit
 
-Keep domestic traffic on your local connection in China and send other traffic through the VPN you already use. A Chinese site can load faster when its DNS lookup finds a nearby CDN and its traffic avoids an overseas round trip. Your ISP, VPN exit and the site determine the gain.
+Use your existing VPN on a home gateway in China while keeping domestic IPv4 traffic on your local internet connection. The kit pairs split DNS with routing rules. A domestic DNS lookup can find a nearby server, and a direct route can avoid an overseas round trip. The speed gain depends on your ISP, VPN exit and destination.
 
-The full DNS profile uses **dnsmasq-china-list**, maintained by **Felix Yan (felixonmars) and its contributors**. Their work identifies domains that benefit from a Chinese resolver, including sites outside `.cn`. Every full policy bundle includes the upstream license. [China list](https://github.com/felixonmars/dnsmasq-china-list) · [Data credits](NOTICE.md)
+[Gateway setup guide](docs/setup.md) · [Latest release](https://github.com/noahsilv/china-vpn-router-kit/releases/latest) · [Download the AI setup skill](https://github.com/noahsilv/china-vpn-router-kit/releases/latest/download/china-route-split.skill)
 
-## Where the traffic goes
+## Quick start
 
-| Destination | DNS | IPv4 traffic |
-| --- | --- | --- |
-| Domestic site | A listed name goes to your domestic resolver | CN address ranges go directly through the WAN |
-| OneDrive for Business and SharePoint Online | The two SharePoint suffixes use domestic DNS | Microsoft’s Worldwide SharePoint **Optimize** prefixes bypass the tunnel |
-| Other sites and Microsoft sign-in | Your existing default resolver | Your existing VPN policy |
-
-DNS selects an address. Routing selects the path to that address. A domestic answer alone cannot move a file transfer off the VPN. Mihomo can also send a listed domain directly when it knows the name. The IP-only adapters make their decision from the resolved address. IPv6 follows your existing configuration throughout.
-
-## Pick an integration
-
-| What you already run | Use | Update behavior |
-| --- | --- | --- |
-| Mihomo on a Linux gateway or compatible OpenWrt installation | Domain and IP rule providers with your existing outbound group | Paired rule files switch together. A Linux refresh example rebuilds and reloads them. |
-| OpenVPN with custom client directives | A route include using the pre-VPN gateway, plus split DNS | New IP routes take effect at client restart. |
-| WireGuard with one Internet exit peer | An optional IPv4 `AllowedIPs` export, plus split DNS | Import after reviewing peer, LAN and IPv6 routes. Check the client's route capacity first. |
-| Astrill Smart Mode on Asuswrt-Merlin | Keep its China routes. Add split DNS and the Microsoft route helper. | The helper can restore exceptions after reconnect. |
-| Another Linux router running dnsmasq | Install split DNS and import the CIDR file into its existing destination-routing facility | DNS alone leaves the traffic path as configured. |
-
-Start with the integration that matches the software on your gateway. Stock routers that cannot import routes or configure DNS need a separate capable gateway. The firmware guides cover setup, checks and removal. [Gateway setup](docs/setup.md)
-
-## Try a build
-
-On a computer with Python 3.10 or newer, run these commands from the downloaded repository. They produce a local archive for inspection. They do not contact your router.
+Download and extract the release source archive. On a computer with Python 3.10 or newer, open the project directory and build the default compact policy. This step runs entirely on the computer and leaves the gateway configuration untouched.
 
 ```sh
 python3 build.py --output policy.zip
 python3 -m zipfile -l policy.zip
 ```
 
-The default **compact** profile sends `.cn`, `sharepoint.com` and `sharepointonline.com` to the domestic resolver. It keeps the full China IPv4 route set. For Chinese sites under other suffixes, build with `--profile full`. Use `--no-m365` to omit the explicit Microsoft exceptions or `--resolver ADDRESS` to choose your domestic resolver. On Windows, use `py -3` in place of `python3`.
+On Windows, use `py -3` in place of `python3`. The builder prints a manifest with rule counts and checksums. Choose your gateway software below to apply the files from `policy.zip`. For guided setup, open the matching source release alongside the AI skill and ask it to inspect your gateway first.
 
-The builder fetches current APNIC and Microsoft data over HTTPS. Full mode also fetches the accelerated domain list and license. It validates the inputs before replacing the archive. A failed download leaves the previous archive in place. The manifest records counts and checksums.
+## Gateway compatibility
 
-## Small routers and ad blocking
+| Setup guide | How to apply the policy |
+| --- | --- |
+| [Mihomo on Linux or OpenWrt](docs/setup.md#mihomo-on-linux-or-openwrt) | Load the domain and IPv4 rule providers. Place their direct-routing rules above your final VPN rule. |
+| [OpenVPN](docs/setup.md#openvpn) | Include `openvpn-routes.conf` in a client that accepts custom routes. Reconnect to apply them. |
+| [WireGuard](docs/setup.md#wireguard) | Build with `--wireguard` to export IPv4 `AllowedIPs` for a single internet exit peer. Check local routes and client capacity before import. |
+| [Astrill Smart Mode on Asuswrt-Merlin](docs/setup.md#astrill-smart-mode) | Keep Smart Mode’s China routes. Add split DNS and use the route helper to restore Microsoft sync exceptions after reconnect. |
+| [dnsmasq on Merlin, OpenWrt or Linux](docs/setup.md#dnsmasq-on-merlin-openwrt-or-linux) | Install `split-dns.conf` for DNS. To split traffic as well, import `direct-ipv4.txt` into the gateway’s routing software. |
 
-Compile on a computer if router RAM is tight. Start with compact DNS. The DNS installer checks available memory, inspects the active include tree for a second copy, and skips the restart when the file is unchanged. Full mode requires 150 MiB available before loading. Route count has a separate cost, especially for native WireGuard. Test the first reload with the tunnel connected. [Memory and recovery](docs/setup.md#memory-and-recovery)
+## How the split works
 
-Optional DNS ad blocking can use a filtering resolver on the default path, or an existing LAN filter ahead of split DNS to cover both paths. The latter lets a small router leave blocklist storage to another device. [Ad blocking](docs/setup.md#optional-ad-blocking)
+**Split DNS** sends lookups for listed domains to your domestic resolver. Use `--resolver ADDRESS` to choose that resolver. Other names use your existing default resolver.
 
-## Set it up with an AI assistant
+**Routing** chooses how a connection reaches the returned address. The direct IPv4 list combines China allocations from APNIC with Microsoft’s Worldwide SharePoint **Optimize** prefixes for OneDrive for Business and SharePoint Online sync. Other IPv4 destinations, including sign-in traffic outside those ranges, follow your existing policy. Mihomo can also match a listed domain directly. IPv6 follows your gateway’s existing configuration.
 
-Download the skill and open this repository alongside it. Ask the assistant to inspect your gateway and choose the smallest suitable profile. It will guide you through backup, deployment, path verification and rollback. [Download the setup skill](dist/china-route-split.skill)
+## DNS profiles and router memory
 
-## Verification and license
+With the VPN connected, check available memory before choosing a profile. The thresholds below apply to the dnsmasq installer and the Linux Mihomo activation helper.
 
-Run `python3 -m unittest discover -s tests -v` for the policy checks. Linux CI exercises DNS rollback and route changes in an isolated network. It also checks a sample policy with native Mihomo, OpenVPN and WireGuard clients. Hardware, firmware builds, IPv6 behavior and speed need a check on the target connection. [Verification steps](docs/setup.md#verify-from-a-lan-client) · [Project license](LICENSE)
+| Profile | Domains sent to the domestic resolver | Minimum available RAM |
+| --- | --- | --- |
+| **Compact** (default) | `.cn`, `sharepoint.com` and `sharepointonline.com` | 32 MiB |
+| **Full** (`--profile full`) | Compact coverage plus the accelerated domains from `dnsmasq-china-list` | 150 MiB |
+
+Both profiles include the full China IPv4 route set. On a small router, start with compact DNS and measure available memory during the first reload. The DNS installer checks for duplicate includes and skips the restart when the policy is unchanged. [Memory checks and recovery](docs/setup.md#memory-and-recovery)
+
+## Updates and optional settings
+
+- **Automatic updates.** A build fetches current feeds over HTTPS and keeps the previous archive if a download fails. After a successful manual deployment, schedule the build and the reload for your gateway. [Refresh instructions](docs/setup.md#automatic-updates)
+- **Microsoft sync.** Use `--no-m365` to omit the explicit SharePoint DNS and IPv4 exceptions.
+- **Ad blocking.** A filtering resolver on the default path covers queries sent through it. To filter both paths, place an existing AdGuard Home or Pi-hole instance ahead of the split resolver. [Ad-blocking setup](docs/setup.md#optional-ad-blocking)
+
+## Verification
+
+From a device on your LAN, check a domestic site, an unlisted site and an actual Microsoft sync transfer. Confirm which interface carries each connection. To measure a speed change, compare the same site or file on the same client and VPN exit. [Verification checklist](docs/setup.md#verify-from-a-lan-client)
+
+Linux CI checks DNS rollback and route changes in an isolated network and tests sample policies with native Mihomo, OpenVPN and WireGuard clients. Run `python3 -m unittest discover -s tests -v` for the local policy checks.
+
+## Credits and license
+
+**Felix Yan (felixonmars) and the dnsmasq-china-list contributors** maintain the accelerated domain list used by the full profile. Every full bundle includes their upstream license. APNIC supplies the IPv4 allocation data, and Microsoft supplies the Microsoft 365 endpoint data. The MIT license covers this project’s code and documentation. [Upstream China list](https://github.com/felixonmars/dnsmasq-china-list) · [Data credits and terms](NOTICE.md) · [MIT license](LICENSE)
